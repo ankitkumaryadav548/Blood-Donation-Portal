@@ -60,6 +60,10 @@ exports.getAllRequests = async (req, res) => {
     const { status, bloodGroup, urgency } = req.query;
     let query = {};
 
+    if (req.user?.role === 'recipient') {
+      query.userId = req.user.id;
+    }
+
     if (status) query.status = status;
     if (bloodGroup) query.bloodGroupNeeded = bloodGroup;
     if (urgency) query.urgencyLevel = urgency;
@@ -100,6 +104,15 @@ exports.getRequest = async (req, res) => {
 
     if (!request) {
       return res.status(404).json({ message: 'Request not found' });
+    }
+
+    if (
+      req.user?.role === 'recipient' &&
+      String(request.userId?._id || request.userId) !== String(req.user.id)
+    ) {
+      return res.status(403).json({
+        message: 'Access denied. Recipients can only view their own blood requests.',
+      });
     }
 
     res.status(200).json({ success: true, request });

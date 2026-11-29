@@ -1,11 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const donorController = require('../controllers/donorController');
-const { authMiddleware, donorMiddleware } = require('../middleware/auth');
+const { authMiddleware, donorMiddleware, optionalAuthMiddleware } = require('../middleware/auth');
 
 
 // Get all donors
-router.get('/', donorController.getAllDonors);
+router.get('/', optionalAuthMiddleware, donorController.getAllDonors);
 
 // Create donor profile
 router.post('/', authMiddleware, donorController.createDonor);

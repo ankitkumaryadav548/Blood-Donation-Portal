@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useContext, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { requestAPI } from '../utils/api';
 import Alert from '../components/Alert';
@@ -236,6 +237,15 @@ const RecipientDashboard = () => {
                 <p><strong>Units:</strong> {request.unitsRequired}</p>
                 <p><strong>Urgency:</strong> {request.urgencyLevel.toUpperCase()}</p>
                 <p><strong>Matched Donors:</strong> {request.matchedDonors?.length || 0}</p>
+                <div style={{ margin: '10px 0' }}>
+                  <Link
+                    to={`/requests/${request._id}`}
+                    className="btn btn-primary"
+                    style={{ display: 'inline-block', textDecoration: 'none' }}
+                  >
+                    🤝 View Matched Donors & Chat
+                  </Link>
+                </div>
                 {request.status === 'pending' && (
                   <div className="card-actions">
                     {fulfillmentData.requestId === request._id ? (

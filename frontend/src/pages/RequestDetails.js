@@ -115,7 +115,7 @@ const RequestDetails = () => {
                           }}>{donor.availability.toUpperCase()}</small>
                         </div>
                         <p className="donor-loc" style={{ margin: '4px 0', fontSize: '0.85rem' }}>📍 {donor.location}</p>
-                        <div className="donor-contact-box" style={{ marginTop: '8px' }}>
+                        <div className="donor-contact-box" style={{ marginTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%' }}>
                           <a href={`tel:${donor.userId?.phoneNo}`} className="phone-number-link-small" style={{
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -131,6 +131,28 @@ const RequestDetails = () => {
                           }}>
                             <span>📞</span> {donor.userId?.phoneNo || 'N/A'}
                           </a>
+                          {donor.userId?._id && donor.userId._id !== (user?._id || user?.id) && (
+                            <button
+                              type="button"
+                              onClick={() => navigate(token ? `/chat/${donor.userId._id}` : '/login')}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                color: '#ffffff',
+                                background: '#e53e3e',
+                                border: 'none',
+                                fontWeight: '700',
+                                fontSize: '0.85rem',
+                                padding: '6px 12px',
+                                borderRadius: '8px',
+                                cursor: 'pointer',
+                              }}
+                              title="Chat with Donor"
+                            >
+                              <span>💬</span> Chat
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

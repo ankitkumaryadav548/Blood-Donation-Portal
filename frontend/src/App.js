@@ -44,7 +44,7 @@ const ProtectedRoute = ({ children, requiredRole }) => {
 };
 
 function AppContent() {
-  const { initializing } = useContext(AuthContext);
+  const { initializing, user } = useContext(AuthContext);
 
   if (initializing) {
     return <Loading />;
@@ -60,8 +60,26 @@ function AppContent() {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/admin-login" element={<AdminLogin />} />
-            <Route path="/donors" element={<DonorsList />} />
-            <Route path="/requests" element={<RequestsList />} />
+            <Route
+              path="/donors"
+              element={
+                user?.role === 'recipient' ? (
+                  <Navigate to="/recipient-dashboard" replace />
+                ) : (
+                  <DonorsList />
+                )
+              }
+            />
+            <Route
+              path="/requests"
+              element={
+                user?.role === 'recipient' ? (
+                  <Navigate to="/recipient-dashboard" replace />
+                ) : (
+                  <RequestsList />
+                )
+              }
+            />
             <Route path="/requests/:id" element={<RequestDetails />} />
             <Route path="/leaderboard" element={<Leaderboard />} />
 

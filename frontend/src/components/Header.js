@@ -47,8 +47,8 @@ const Header = () => {
 
         <nav className="nav-menu">
           <Link to="/">Home</Link>
-          <Link to="/requests">Requests</Link>
-          <Link to="/donors">Donors</Link>
+          {user?.role !== 'recipient' && <Link to="/requests">Requests</Link>}
+          {user?.role !== 'recipient' && <Link to="/donors">Donors</Link>}
           <Link to="/leaderboard">🏆 Leaderboard</Link>
 
           <ThemeToggle />

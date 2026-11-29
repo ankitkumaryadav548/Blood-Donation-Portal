@@ -34,4 +34,16 @@ const donorMiddleware = (req, res, next) => {
   });
 };
 
-module.exports = { authMiddleware, adminMiddleware, donorMiddleware };
+const optionalAuthMiddleware = (req, res, next) => {
+  try {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (token) {
+      req.user = jwt.verify(token, process.env.JWT_SECRET);
+    }
+  } catch (error) {
+    // Ignore invalid/expired token for optional auth routes
+  }
+  next();
+};
+
+module.exports = { authMiddleware, adminMiddleware, donorMiddleware, optionalAuthMiddleware };

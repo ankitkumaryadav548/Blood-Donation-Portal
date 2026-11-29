@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const requestController = require('../controllers/requestController');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, optionalAuthMiddleware } = require('../middleware/auth');
 
 // Static routes MUST come before parameterized routes
 
@@ -12,13 +12,13 @@ router.get('/user/my-requests', authMiddleware, requestController.getUserRequest
 router.get('/search/donors', requestController.searchMatchingDonors);
 
 // Get all requests
-router.get('/', requestController.getAllRequests);
+router.get('/', optionalAuthMiddleware, requestController.getAllRequests);
 
 // Create request
 router.post('/', authMiddleware, requestController.createRequest);
 
 // Get specific request (parameterized — must be after static routes)
-router.get('/:id', requestController.getRequest);
+router.get('/:id', optionalAuthMiddleware, requestController.getRequest);
 
 // Update request status
 router.put('/:id/status', authMiddleware, requestController.updateRequestStatus);
