@@ -132,7 +132,7 @@ const Register = () => {
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
                 required
-                placeholder="Enter 6-digit OTP"
+                placeholder="Enter OTP"
                 maxLength="6"
                 className="otp-input"
                 autoComplete="one-time-code"

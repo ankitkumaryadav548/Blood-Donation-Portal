@@ -1,6 +1,7 @@
 import React, { useContext } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthContext, AuthProvider } from './context/AuthContext';
+import { SocketProvider } from './context/SocketContext';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import Loading from './components/Loading';
@@ -19,6 +20,7 @@ import AdminLogin from './pages/AdminLogin';
 import Profile from './pages/Profile';
 import Leaderboard from './pages/Leaderboard';
 import RequestDetails from './pages/RequestDetails';
+import Chat from './pages/Chat';
 
 import './App.css';
 
@@ -99,6 +101,15 @@ function AppContent() {
               }
             />
 
+            <Route
+              path="/chat/:partnerId"
+              element={
+                <ProtectedRoute>
+                  <Chat />
+                </ProtectedRoute>
+              }
+            />
+
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>
@@ -112,7 +123,9 @@ function AppContent() {
 function App() {
   return (
     <AuthProvider>
-      <AppContent />
+      <SocketProvider>
+        <AppContent />
+      </SocketProvider>
     </AuthProvider>
   );
 }

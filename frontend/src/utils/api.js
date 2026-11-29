@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
+export const SOCKET_URL = API_URL.replace(/\/api\/?$/, '');
 
 const api = axios.create({
   baseURL: API_URL,
@@ -65,6 +66,18 @@ export const reportAPI = {
   createReport: (data) => api.post('/reports', data),
   getAllReports: () => api.get('/reports'),
   updateReportStatus: (id, status) => api.put(`/reports/${id}`, { status }),
+};
+
+// Chat API calls
+export const chatAPI = {
+  getConversation: (partnerId) => api.get(`/chat/${partnerId}`),
+};
+
+// Notification API calls
+export const notificationAPI = {
+  getAll: () => api.get('/notifications'),
+  markAsRead: (id) => api.patch(`/notifications/${id}/read`),
+  markAllAsRead: () => api.patch('/notifications/read-all'),
 };
 
 export default api;

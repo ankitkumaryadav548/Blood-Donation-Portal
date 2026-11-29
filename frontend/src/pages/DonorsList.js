@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { donorAPI, reportAPI } from '../utils/api';
 import Loading from '../components/Loading';
@@ -7,7 +8,8 @@ import { Country, State, City } from 'country-state-city';
 import '../styles/List.css';
 
 const DonorsList = () => {
-  const { token } = useContext(AuthContext);
+  const { token, user } = useContext(AuthContext);
+  const navigate = useNavigate();
   const [donors, setDonors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [alert, setAlert] = useState(null);
@@ -226,6 +228,16 @@ const DonorsList = () => {
                         <span className="phone-icon">📞</span>
                         <span className="phone-text">{donor.userId?.phoneNo || 'N/A'}</span>
                       </a>
+                      {donor.userId?._id && donor.userId._id !== (user?._id || user?.id) && (
+                        <button
+                          type="button"
+                          className="btn-report-mini"
+                          title="Chat with Donor"
+                          onClick={() => navigate(token ? `/chat/${donor.userId._id}` : '/login')}
+                        >
+                          💬 Chat
+                        </button>
+                      )}
                       <button className="btn-report-mini" title="Report Incorrect Info" onClick={() => handleReport(donor._id)}>🚩</button>
                     </div>
                   </td>
