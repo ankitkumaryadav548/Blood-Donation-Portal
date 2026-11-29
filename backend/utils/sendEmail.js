@@ -1,55 +1,33 @@
-const https = require('https');
+const nodemailer = require('nodemailer');
 
+/**
+ * Send an email using Nodemailer with credentials from environment variables.
+ * @param {Object} options - Email options ({ email, subject, message, html }).
+ */
 const sendEmail = async (options) => {
-  const data = JSON.stringify({
-    sender: { 
-      name: process.env.FROM_NAME || 'Blood Donation Portal', 
-      email: 'ankityadav02032003@gmail.com' // Using your verified Brevo sender
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+    throw new Error('EMAIL_USER and EMAIL_PASS must be configured in .env');
+  }
+
+  const transporter = nodemailer.createTransport({
+    service: process.env.EMAIL_SERVICE || 'gmail',
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASS,
     },
-    to: [{ email: options.email }],
-    subject: options.subject,
-    textContent: options.message,
-    htmlContent: options.html,
   });
 
-  const apiOptions = {
-    hostname: 'api.brevo.com',
-    path: '/v3/smtp/email',
-    method: 'POST',
-    headers: {
-      'api-key': process.env.EMAIL_PASS,
-      'x-sib-api-key': process.env.EMAIL_PASS,
-      'Content-Type': 'application/json',
-      'Content-Length': data.length,
-    },
+  const mailOptions = {
+    from: `"${process.env.FROM_NAME || 'Blood Donation Portal'}" <${process.env.EMAIL_USER}>`,
+    to: options.email,
+    subject: options.subject,
+    text: options.message,
+    html: options.html,
   };
 
-  console.log('Attempting to send email with API key starting with:', process.env.EMAIL_PASS ? process.env.EMAIL_PASS.substring(0, 8) + '...' : 'MISSING');
-
-  return new Promise((resolve, reject) => {
-    const req = https.request(apiOptions, (res) => {
-      let body = '';
-      res.on('data', (chunk) => body += chunk);
-      res.on('end', () => {
-        const response = JSON.parse(body);
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          console.log('Email sent via Brevo API:', response.messageId);
-          resolve(response);
-        } else {
-          console.error('Brevo API Error:', response);
-          reject(new Error(response.message || 'Email sending failed'));
-        }
-      });
-    });
-
-    req.on('error', (error) => {
-      console.error('HTTPS Request Error:', error);
-      reject(error);
-    });
-
-    req.write(data);
-    req.end();
-  });
+  const info = await transporter.sendMail(mailOptions);
+  console.log('Email sent via Nodemailer:', info.messageId);
+  return info;
 };
 
 module.exports = sendEmail;
