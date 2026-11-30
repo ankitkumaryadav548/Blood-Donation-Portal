@@ -18,6 +18,8 @@ const Chat = () => {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [canSend, setCanSend] = useState(true);
+  const [restrictionReason, setRestrictionReason] = useState('');
 
   const messagesEndRef = useRef(null);
   const currentUserId = user?._id || user?.id;
@@ -31,6 +33,8 @@ const Chat = () => {
         if (!active) return;
         setPartner(data.partner);
         setMessages(data.messages || []);
+        setCanSend(data.canSend !== false);
+        setRestrictionReason(data.restrictionReason || '');
       } catch (err) {
         if (!active) return;
         setError(err.response?.data?.message || 'Unable to load chat.');
@@ -77,10 +81,12 @@ const Chat = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  const isSendBlocked = messages.length === 0 && !canSend;
+
   const handleSend = (e) => {
     e.preventDefault();
     const trimmed = text.trim();
-    if (!trimmed || !socket || sending) return;
+    if (!trimmed || !socket || sending || isSendBlocked) return;
 
     setSending(true);
     socket.emit('send_message', { receiverId: partnerId, text: trimmed }, (ack) => {
@@ -152,18 +158,24 @@ const Chat = () => {
           <div ref={messagesEndRef} />
         </div>
 
-        <form className="chat-input-form" onSubmit={handleSend}>
-          <input
-            type="text"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={`Message ${partner?.name || ''}...`}
-            maxLength={2000}
-          />
-          <button type="submit" disabled={!text.trim() || sending || !socket}>
-            {sending ? 'Sending...' : 'Send'}
-          </button>
-        </form>
+        {isSendBlocked ? (
+          <div className="chat-error" style={{ textAlign: 'center', margin: '12px 16px' }}>
+            {restrictionReason || 'Waiting for the recipient to start the conversation.'}
+          </div>
+        ) : (
+          <form className="chat-input-form" onSubmit={handleSend}>
+            <input
+              type="text"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={`Message ${partner?.name || ''}...`}
+              maxLength={2000}
+            />
+            <button type="submit" disabled={!text.trim() || sending || !socket}>
+              {sending ? 'Sending...' : 'Send'}
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

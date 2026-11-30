@@ -1,6 +1,8 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const User = require('./models/User');
+const Donor = require('./models/Donor');
+const Request = require('./models/Request');
 const Message = require('./models/Message');
 const Notification = require('./models/Notification');
 
@@ -67,7 +69,43 @@ const initSocket = (httpServer) => {
           return;
         }
 
+        const receiver = await User.findById(receiverId).select('role');
+        if (!receiver) {
+          if (callback) callback({ ok: false, error: 'Recipient user not found' });
+          return;
+        }
+
         const roomId = Message.getRoomId(userId, receiverId);
+        const existingCount = await Message.countDocuments({ roomId });
+
+        if (existingCount === 0) {
+          if (socket.user.role === 'donor' && receiver.role === 'recipient') {
+            if (callback) {
+              callback({
+                ok: false,
+                error: 'Only the recipient can initiate the first message. Please wait for the recipient to message you first.',
+              });
+            }
+            return;
+          }
+
+          if (socket.user.role === 'recipient' && receiver.role === 'donor') {
+            const donorProfile = await Donor.findOne({ userId: receiverId }).select('_id');
+            const isMatched = donorProfile
+              ? await Request.exists({ userId, matchedDonors: donorProfile._id })
+              : false;
+            if (!isMatched) {
+              if (callback) {
+                callback({
+                  ok: false,
+                  error: 'You can only initiate chat with donors matched to your blood requests.',
+                });
+              }
+              return;
+            }
+          }
+        }
+
         const messageDoc = await Message.create({
           roomId,
           sender: userId,
