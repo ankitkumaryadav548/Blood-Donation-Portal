@@ -65,6 +65,8 @@ function AppContent() {
               element={
                 user?.role === 'recipient' ? (
                   <Navigate to="/recipient-dashboard" replace />
+                ) : user?.role === 'donor' ? (
+                  <Navigate to="/donor-dashboard" replace />
                 ) : (
                   <DonorsList />
                 )

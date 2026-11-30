@@ -64,25 +64,52 @@ exports.getAllRequests = async (req, res) => {
       query.userId = req.user.id;
     }
 
+    if (req.user?.role === 'donor') {
+      const donor = await Donor.findOne({ userId: req.user.id });
+      if (!donor || (bloodGroup && bloodGroup !== donor.bloodGroup)) {
+        return res.status(200).json({
+          success: true,
+          count: 0,
+          requests: [],
+        });
+      }
+      query.bloodGroupNeeded = donor.bloodGroup;
+    } else if (bloodGroup) {
+      query.bloodGroupNeeded = bloodGroup;
+    }
+
     if (status) query.status = status;
-    if (bloodGroup) query.bloodGroupNeeded = bloodGroup;
     if (urgency) query.urgencyLevel = urgency;
 
-    const requests = await Request.find(query)
+    let requestsQuery = Request.find(query)
       .populate('userId', 'name phoneNo email')
-      .populate({
+      .sort({ createdAt: -1 });
+
+    if (req.user?.role !== 'donor') {
+      requestsQuery = requestsQuery.populate({
         path: 'matchedDonors',
         populate: {
           path: 'userId',
           select: 'name phoneNo email',
         },
-      })
-      .sort({ createdAt: -1 });
+      });
+    }
+
+    const requests = await requestsQuery;
+
+    const sanitizedRequests =
+      req.user?.role === 'donor'
+        ? requests.map((r) => {
+            const obj = r.toObject();
+            obj.matchedDonors = [];
+            return obj;
+          })
+        : requests;
 
     res.status(200).json({
       success: true,
-      count: requests.length,
-      requests,
+      count: sanitizedRequests.length,
+      requests: sanitizedRequests,
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch requests', error: error.message });
@@ -92,15 +119,19 @@ exports.getAllRequests = async (req, res) => {
 // Get specific request
 exports.getRequest = async (req, res) => {
   try {
-    const request = await Request.findById(req.params.id)
-      .populate('userId', 'name phoneNo email')
-      .populate({
+    let requestQuery = Request.findById(req.params.id).populate('userId', 'name phoneNo email');
+
+    if (req.user?.role !== 'donor') {
+      requestQuery = requestQuery.populate({
         path: 'matchedDonors',
         populate: {
           path: 'userId',
           select: 'name phoneNo email',
         },
       });
+    }
+
+    const request = await requestQuery;
 
     if (!request) {
       return res.status(404).json({ message: 'Request not found' });
@@ -113,6 +144,23 @@ exports.getRequest = async (req, res) => {
       return res.status(403).json({
         message: 'Access denied. Recipients can only view their own blood requests.',
       });
+    }
+
+    if (req.user?.role === 'donor') {
+      const donor = await Donor.findOne({ userId: req.user.id });
+      if (!donor) {
+        return res.status(403).json({
+          message: 'Access denied. Complete your donor profile to view matching blood requests.',
+        });
+      }
+      if (request.bloodGroupNeeded !== donor.bloodGroup) {
+        return res.status(403).json({
+          message: 'Access denied. Donors can only view blood requests matching their blood group.',
+        });
+      }
+      const requestObj = request.toObject();
+      requestObj.matchedDonors = [];
+      return res.status(200).json({ success: true, request: requestObj });
     }
 
     res.status(200).json({ success: true, request });
@@ -203,6 +251,12 @@ exports.updateRequestStatus = async (req, res) => {
 // Search matching donors for a request
 exports.searchMatchingDonors = async (req, res) => {
   try {
+    if (req.user?.role === 'recipient' || req.user?.role === 'donor') {
+      return res.status(403).json({
+        message: 'Access denied. You are not allowed to browse all donors.',
+      });
+    }
+
     const { bloodGroup, location } = req.query;
 
     if (!bloodGroup) {

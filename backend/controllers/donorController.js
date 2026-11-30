@@ -4,9 +4,12 @@ const User = require('../models/User');
 // Get all donors
 exports.getAllDonors = async (req, res) => {
   try {
-    if (req.user?.role === 'recipient') {
+    if (req.user?.role === 'recipient' || req.user?.role === 'donor') {
       return res.status(403).json({
-        message: 'Access denied. Recipients can only view donors matched to their blood requests.',
+        message:
+          req.user.role === 'recipient'
+            ? 'Access denied. Recipients can only view donors matched to their blood requests.'
+            : 'Access denied. Donors cannot view other donors.',
       });
     }
 

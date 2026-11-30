@@ -9,7 +9,7 @@ const { authMiddleware, optionalAuthMiddleware } = require('../middleware/auth')
 router.get('/user/my-requests', authMiddleware, requestController.getUserRequests);
 
 // Search matching donors
-router.get('/search/donors', requestController.searchMatchingDonors);
+router.get('/search/donors', optionalAuthMiddleware, requestController.searchMatchingDonors);
 
 // Get all requests
 router.get('/', optionalAuthMiddleware, requestController.getAllRequests);

@@ -1,10 +1,13 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useContext } from 'react';
 import { Link } from 'react-router-dom';
+import { AuthContext } from '../context/AuthContext';
 import { requestAPI } from '../utils/api';
 import Loading from '../components/Loading';
 import '../styles/List.css';
 
 const RequestsList = () => {
+  const { user } = useContext(AuthContext);
+  const isDonor = user?.role === 'donor';
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({
@@ -44,8 +47,12 @@ const RequestsList = () => {
   return (
     <div className="list-page request-search-page">
       <div className="list-header">
-        <h1>Active Blood Requests</h1>
-        <p>Your timely response can save a life today.</p>
+        <h1>{isDonor ? 'Matching Blood Requests' : 'Active Blood Requests'}</h1>
+        <p>
+          {isDonor
+            ? 'Showing only blood requests matching your blood group.'
+            : 'Your timely response can save a life today.'}
+        </p>
       </div>
 
       {/* Structured Search Box */}
@@ -57,13 +64,15 @@ const RequestsList = () => {
           <div className="structured-search-body">
             <form onSubmit={handleSearch} className="request-filter-form">
               <div className="search-grid">
-                <div className="search-field-row">
-                  <label>Blood Group</label>
-                  <select name="bloodGroup" value={filters.bloodGroup} onChange={handleFilterChange}>
-                    <option value="">All Groups</option>
-                    {bloodGroups.map(bg => <option key={bg} value={bg}>{bg}</option>)}
-                  </select>
-                </div>
+                {!isDonor && (
+                  <div className="search-field-row">
+                    <label>Blood Group</label>
+                    <select name="bloodGroup" value={filters.bloodGroup} onChange={handleFilterChange}>
+                      <option value="">All Groups</option>
+                      {bloodGroups.map(bg => <option key={bg} value={bg}>{bg}</option>)}
+                    </select>
+                  </div>
+                )}
 
                 <div className="search-field-row">
                   <label>Status</label>
@@ -159,9 +168,11 @@ const RequestsList = () => {
               )}
 
               <div className="card-footer">
-                <span className="match-info">
-                  {request.matchedDonors?.length || 0} Matched Donors
-                </span>
+                {!isDonor && (
+                  <span className="match-info">
+                    {request.matchedDonors?.length || 0} Matched Donors
+                  </span>
+                )}
                 <Link to={`/requests/${request._id}`} className="btn-view-details">View Details →</Link>
               </div>
             </div>

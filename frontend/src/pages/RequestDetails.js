@@ -20,7 +20,10 @@ const RequestDetails = () => {
       setRequest(response.data.request);
     } catch (error) {
       console.error('Failed to fetch request details:', error);
-      setAlert({ message: 'Failed to load request details.', type: 'error' });
+      setAlert({
+        message: error.response?.data?.message || 'Failed to load request details.',
+        type: 'error',
+      });
     } finally {
       setLoading(false);
     }
@@ -98,71 +101,73 @@ const RequestDetails = () => {
         </div>
 
         <div className="details-right-column">
-          <div className="matched-donors-section glass-effect">
-            <h3>🤝 Matched Donors ({request.matchedDonors?.length || 0})</h3>
-            <div className="matched-list">
-              {request.matchedDonors && request.matchedDonors.length > 0 ? (
-                request.matchedDonors.map((donor, idx) => (
-                  <div key={idx} className="matched-donor-item">
-                    <div className="donor-mini-info" style={{ width: '100%' }}>
-                      <span className="donor-icon">🩸</span>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <strong style={{ color: 'var(--text-primary)' }}>{donor.userId?.name || 'Anonymous Donor'}</strong>
-                          <small className="donor-status" style={{ 
-                            color: donor.availability === 'available' ? 'var(--success)' : 'var(--danger)',
-                            fontWeight: '600'
-                          }}>{donor.availability.toUpperCase()}</small>
-                        </div>
-                        <p className="donor-loc" style={{ margin: '4px 0', fontSize: '0.85rem' }}>📍 {donor.location}</p>
-                        <div className="donor-contact-box" style={{ marginTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%' }}>
-                          <a href={`tel:${donor.userId?.phoneNo}`} className="phone-number-link-small" style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            color: 'var(--primary)',
-                            textDecoration: 'none',
-                            fontWeight: '700',
-                            fontSize: '0.9rem',
-                            padding: '6px 12px',
-                            background: 'var(--primary-glow)',
-                            borderRadius: '8px',
-                            transition: 'all 0.2s'
-                          }}>
-                            <span>📞</span> {donor.userId?.phoneNo || 'N/A'}
-                          </a>
-                          {donor.userId?._id && donor.userId._id !== (user?._id || user?.id) && (
-                            <button
-                              type="button"
-                              onClick={() => navigate(token ? `/chat/${donor.userId._id}` : '/login')}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                                color: '#ffffff',
-                                background: '#e53e3e',
-                                border: 'none',
-                                fontWeight: '700',
-                                fontSize: '0.85rem',
-                                padding: '6px 12px',
-                                borderRadius: '8px',
-                                cursor: 'pointer',
-                              }}
-                              title="Chat with Donor"
-                            >
-                              <span>💬</span> Chat
-                            </button>
-                          )}
+          {user?.role !== 'donor' && (
+            <div className="matched-donors-section glass-effect">
+              <h3>🤝 Matched Donors ({request.matchedDonors?.length || 0})</h3>
+              <div className="matched-list">
+                {request.matchedDonors && request.matchedDonors.length > 0 ? (
+                  request.matchedDonors.map((donor, idx) => (
+                    <div key={idx} className="matched-donor-item">
+                      <div className="donor-mini-info" style={{ width: '100%' }}>
+                        <span className="donor-icon">🩸</span>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <strong style={{ color: 'var(--text-primary)' }}>{donor.userId?.name || 'Anonymous Donor'}</strong>
+                            <small className="donor-status" style={{ 
+                              color: donor.availability === 'available' ? 'var(--success)' : 'var(--danger)',
+                              fontWeight: '600'
+                            }}>{donor.availability.toUpperCase()}</small>
+                          </div>
+                          <p className="donor-loc" style={{ margin: '4px 0', fontSize: '0.85rem' }}>📍 {donor.location}</p>
+                          <div className="donor-contact-box" style={{ marginTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%' }}>
+                            <a href={`tel:${donor.userId?.phoneNo}`} className="phone-number-link-small" style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              color: 'var(--primary)',
+                              textDecoration: 'none',
+                              fontWeight: '700',
+                              fontSize: '0.9rem',
+                              padding: '6px 12px',
+                              background: 'var(--primary-glow)',
+                              borderRadius: '8px',
+                              transition: 'all 0.2s'
+                            }}>
+                              <span>📞</span> {donor.userId?.phoneNo || 'N/A'}
+                            </a>
+                            {donor.userId?._id && donor.userId._id !== (user?._id || user?.id) && (
+                              <button
+                                type="button"
+                                onClick={() => navigate(token ? `/chat/${donor.userId._id}` : '/login')}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  color: '#ffffff',
+                                  background: '#e53e3e',
+                                  border: 'none',
+                                  fontWeight: '700',
+                                  fontSize: '0.85rem',
+                                  padding: '6px 12px',
+                                  borderRadius: '8px',
+                                  cursor: 'pointer',
+                                }}
+                                title="Chat with Donor"
+                              >
+                                <span>💬</span> Chat
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                ))
-              ) : (
-                <p className="no-matches">Searching for nearby donors...</p>
-              )}
+                  ))
+                ) : (
+                  <p className="no-matches">Searching for nearby donors...</p>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           {!token ? (
             <div className="cta-box-premium">
