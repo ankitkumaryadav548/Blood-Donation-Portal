@@ -67,13 +67,30 @@ const Chat = () => {
         if (prev.some((m) => m._id === incoming._id)) return prev;
         return [...prev, incoming];
       });
+
+      if (senderId === String(partnerId)) {
+        socket.emit('mark_read', { partnerId });
+      }
+    };
+
+    const handleMessagesRead = ({ readerId }) => {
+      if (String(readerId) !== String(partnerId)) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          String(m.sender?._id || m.sender) === String(currentUserId)
+            ? { ...m, read: true }
+            : m
+        )
+      );
     };
 
     socket.on('receive_message', handleReceive);
+    socket.on('messages_read', handleMessagesRead);
 
     return () => {
       socket.emit('leave_chat', { partnerId });
       socket.off('receive_message', handleReceive);
+      socket.off('messages_read', handleMessagesRead);
     };
   }, [socket, partnerId, currentUserId]);
 
@@ -144,12 +161,23 @@ const Chat = () => {
                 >
                   <div className="chat-bubble">
                     <p className="chat-text">{msg.text}</p>
-                    <span className="chat-time">
-                      {new Date(msg.createdAt).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </span>
+                    <div className="chat-meta">
+                      <span className="chat-time">
+                        {new Date(msg.createdAt).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                      {isMine && (
+                        <span
+                          className={`chat-ticks ${msg.read ? 'seen' : 'sent'}`}
+                          title={msg.read ? 'Seen' : 'Delivered'}
+                          aria-label={msg.read ? 'Seen' : 'Delivered'}
+                        >
+                          ✓✓
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

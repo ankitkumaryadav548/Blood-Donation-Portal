@@ -24,7 +24,7 @@ const notificationRoutes = require('./routes/notificationRoutes');
 
 const app = express();
 const server = http.createServer(app);
-initSocket(server);
+app.set('io', initSocket(server));
 
 // Middleware
 app.use(express.json());

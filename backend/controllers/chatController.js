@@ -19,10 +19,17 @@ exports.getConversation = async (req, res) => {
     const roomId = Message.getRoomId(userId, partnerId);
 
     // Mark messages sent by the partner to the current user as read
-    await Message.updateMany(
+    const updateResult = await Message.updateMany(
       { roomId, sender: partnerId, receiver: userId, read: false },
       { $set: { read: true } }
     );
+
+    if (updateResult.modifiedCount > 0) {
+      const io = req.app.get('io');
+      if (io) {
+        io.to(roomId).emit('messages_read', { roomId, readerId: String(userId) });
+      }
+    }
 
     const messages = await Message.find({ roomId })
       .sort({ createdAt: 1 })
@@ -38,9 +45,17 @@ exports.getConversation = async (req, res) => {
         restrictionReason =
           'Only the recipient can initiate the first message. Please wait for the recipient to message you first.';
       } else if (req.user.role === 'recipient' && partner.role === 'donor') {
-        const donorProfile = await Donor.findOne({ userId: partnerId }).select('_id');
+        const donorProfile = await Donor.findOne({ userId: partnerId }).select(
+          '_id bloodGroup availability'
+        );
         const isMatched = donorProfile
-          ? await Request.exists({ userId, matchedDonors: donorProfile._id })
+          ? (await Request.exists({ userId, matchedDonors: donorProfile._id })) ||
+            (donorProfile.availability === 'available' &&
+              (await Request.exists({
+                userId,
+                status: 'pending',
+                bloodGroupNeeded: donorProfile.bloodGroup,
+              })))
           : false;
         if (!isMatched) {
           canSend = false;

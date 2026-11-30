@@ -1,5 +1,30 @@
 const Donor = require('../models/Donor');
 const User = require('../models/User');
+const Request = require('../models/Request');
+
+/**
+ * Keep pending blood requests' matchedDonors in sync when a donor profile
+ * is created, updated, or changes availability.
+ */
+const syncDonorWithPendingRequests = async (donor) => {
+  if (!donor) return;
+
+  if (donor.availability === 'available') {
+    await Request.updateMany(
+      { status: 'pending', bloodGroupNeeded: { $ne: donor.bloodGroup } },
+      { $pull: { matchedDonors: donor._id } }
+    );
+    await Request.updateMany(
+      { status: 'pending', bloodGroupNeeded: donor.bloodGroup },
+      { $addToSet: { matchedDonors: donor._id } }
+    );
+  } else {
+    await Request.updateMany(
+      { status: 'pending' },
+      { $pull: { matchedDonors: donor._id } }
+    );
+  }
+};
 
 // Get all donors
 exports.getAllDonors = async (req, res) => {
@@ -68,6 +93,8 @@ exports.createDonor = async (req, res) => {
       longitude: longitude || null,
     });
 
+    await syncDonorWithPendingRequests(donor);
+
     res.status(201).json({
       success: true,
       message: 'Donor profile created successfully',
@@ -114,6 +141,8 @@ exports.updateAvailability = async (req, res) => {
     if (!donor) {
       return res.status(404).json({ message: 'Donor profile not found' });
     }
+
+    await syncDonorWithPendingRequests(donor);
 
     res.status(200).json({
       success: true,
@@ -169,6 +198,8 @@ exports.updateDonorProfile = async (req, res) => {
     if (!donor) {
       return res.status(404).json({ message: 'Donor profile not found' });
     }
+
+    await syncDonorWithPendingRequests(donor);
 
     res.status(200).json({
       success: true,

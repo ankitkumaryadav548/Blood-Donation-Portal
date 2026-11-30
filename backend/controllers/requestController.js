@@ -2,6 +2,51 @@ const Request = require('../models/Request');
 const Donor = require('../models/Donor');
 const { awardPoints } = require('./gamificationController');
 
+/**
+ * Refresh matchedDonors on pending requests from currently available donors
+ * so newly registered or newly available donors appear immediately.
+ */
+const refreshPendingMatches = async (requests) => {
+  const pending = requests.filter((r) => r.status === 'pending');
+  if (pending.length === 0) return requests;
+
+  const bloodGroups = [...new Set(pending.map((r) => r.bloodGroupNeeded))];
+  const availableDonors = await Donor.find({
+    bloodGroup: { $in: bloodGroups },
+    availability: 'available',
+  }).populate('userId', 'name phoneNo email');
+
+  const donorsByGroup = new Map();
+  for (const donor of availableDonors) {
+    if (!donorsByGroup.has(donor.bloodGroup)) {
+      donorsByGroup.set(donor.bloodGroup, []);
+    }
+    donorsByGroup.get(donor.bloodGroup).push(donor);
+  }
+
+  await Promise.all(
+    pending.map(async (reqDoc) => {
+      const liveDonors = donorsByGroup.get(reqDoc.bloodGroupNeeded) || [];
+      const liveIds = liveDonors.map((d) => String(d._id));
+      const storedIds = (reqDoc.matchedDonors || []).map((d) => String(d._id || d));
+
+      const changed =
+        liveIds.length !== storedIds.length ||
+        liveIds.some((id, idx) => id !== storedIds[idx]);
+
+      if (changed) {
+        await Request.updateOne(
+          { _id: reqDoc._id },
+          { $set: { matchedDonors: liveDonors.map((d) => d._id) } }
+        );
+      }
+      reqDoc.matchedDonors = liveDonors;
+    })
+  );
+
+  return requests;
+};
+
 // Create blood request
 exports.createRequest = async (req, res) => {
   try {
@@ -97,6 +142,10 @@ exports.getAllRequests = async (req, res) => {
 
     const requests = await requestsQuery;
 
+    if (req.user?.role !== 'donor') {
+      await refreshPendingMatches(requests);
+    }
+
     const sanitizedRequests =
       req.user?.role === 'donor'
         ? requests.map((r) => {
@@ -163,6 +212,8 @@ exports.getRequest = async (req, res) => {
       return res.status(200).json({ success: true, request: requestObj });
     }
 
+    await refreshPendingMatches([request]);
+
     res.status(200).json({ success: true, request });
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch request', error: error.message });
@@ -181,6 +232,8 @@ exports.getUserRequests = async (req, res) => {
         },
       })
       .sort({ createdAt: -1 });
+
+    await refreshPendingMatches(requests);
 
     res.status(200).json({
       success: true,

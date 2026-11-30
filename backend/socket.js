@@ -61,6 +61,22 @@ const initSocket = (httpServer) => {
       socket.leave(roomId);
     });
 
+    socket.on('mark_read', async ({ partnerId }) => {
+      try {
+        if (!partnerId) return;
+        const roomId = Message.getRoomId(userId, partnerId);
+        const result = await Message.updateMany(
+          { roomId, sender: partnerId, receiver: userId, read: false },
+          { $set: { read: true } }
+        );
+        if (result.modifiedCount > 0) {
+          io.to(roomId).emit('messages_read', { roomId, readerId: String(userId) });
+        }
+      } catch (error) {
+        console.error('Socket mark_read error:', error);
+      }
+    });
+
     socket.on('send_message', async ({ receiverId, text }, callback) => {
       try {
         const trimmed = typeof text === 'string' ? text.trim() : '';
@@ -90,9 +106,17 @@ const initSocket = (httpServer) => {
           }
 
           if (socket.user.role === 'recipient' && receiver.role === 'donor') {
-            const donorProfile = await Donor.findOne({ userId: receiverId }).select('_id');
+            const donorProfile = await Donor.findOne({ userId: receiverId }).select(
+              '_id bloodGroup availability'
+            );
             const isMatched = donorProfile
-              ? await Request.exists({ userId, matchedDonors: donorProfile._id })
+              ? (await Request.exists({ userId, matchedDonors: donorProfile._id })) ||
+                (donorProfile.availability === 'available' &&
+                  (await Request.exists({
+                    userId,
+                    status: 'pending',
+                    bloodGroupNeeded: donorProfile.bloodGroup,
+                  })))
               : false;
             if (!isMatched) {
               if (callback) {
