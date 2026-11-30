@@ -1,50 +1,79 @@
 const Request = require('../models/Request');
 const Donor = require('../models/Donor');
 const { awardPoints } = require('./gamificationController');
+const { calculateMatchScore } = require('../utils/matchScore');
+
+const enrichAndSortDonors = (requestObj, donors) => {
+  return (donors || [])
+    .map((donor) => {
+      const donorObj = typeof donor.toObject === 'function' ? donor.toObject() : { ...donor };
+      const score = calculateMatchScore(requestObj, donorObj);
+      return {
+        ...donorObj,
+        ...score,
+      };
+    })
+    .sort((a, b) => {
+      if (b.matchPercentage !== a.matchPercentage) {
+        return b.matchPercentage - a.matchPercentage;
+      }
+      if (a.recentlyDonated !== b.recentlyDonated) {
+        return a.recentlyDonated ? 1 : -1;
+      }
+      return 0;
+    });
+};
 
 /**
- * Refresh matchedDonors on pending requests from currently available donors
- * so newly registered or newly available donors appear immediately.
+ * Refresh matchedDonors on pending requests from currently available donors,
+ * attach location/distance match scores, and return plain objects sorted by match %.
  */
 const refreshPendingMatches = async (requests) => {
   const pending = requests.filter((r) => r.status === 'pending');
-  if (pending.length === 0) return requests;
 
-  const bloodGroups = [...new Set(pending.map((r) => r.bloodGroupNeeded))];
-  const availableDonors = await Donor.find({
-    bloodGroup: { $in: bloodGroups },
-    availability: 'available',
-  }).populate('userId', 'name phoneNo email');
+  let donorsByGroup = new Map();
+  if (pending.length > 0) {
+    const bloodGroups = [...new Set(pending.map((r) => r.bloodGroupNeeded))];
+    const availableDonors = await Donor.find({
+      bloodGroup: { $in: bloodGroups },
+      availability: 'available',
+    }).populate('userId', 'name phoneNo email');
 
-  const donorsByGroup = new Map();
-  for (const donor of availableDonors) {
-    if (!donorsByGroup.has(donor.bloodGroup)) {
-      donorsByGroup.set(donor.bloodGroup, []);
+    for (const donor of availableDonors) {
+      if (!donorsByGroup.has(donor.bloodGroup)) {
+        donorsByGroup.set(donor.bloodGroup, []);
+      }
+      donorsByGroup.get(donor.bloodGroup).push(donor);
     }
-    donorsByGroup.get(donor.bloodGroup).push(donor);
   }
 
-  await Promise.all(
-    pending.map(async (reqDoc) => {
-      const liveDonors = donorsByGroup.get(reqDoc.bloodGroupNeeded) || [];
-      const liveIds = liveDonors.map((d) => String(d._id));
-      const storedIds = (reqDoc.matchedDonors || []).map((d) => String(d._id || d));
+  return Promise.all(
+    requests.map(async (reqDoc) => {
+      const reqObj = typeof reqDoc.toObject === 'function' ? reqDoc.toObject() : { ...reqDoc };
 
-      const changed =
-        liveIds.length !== storedIds.length ||
-        liveIds.some((id, idx) => id !== storedIds[idx]);
+      if (reqObj.status === 'pending') {
+        const liveDonors = donorsByGroup.get(reqObj.bloodGroupNeeded) || [];
+        const liveIds = liveDonors.map((d) => String(d._id));
+        const storedIds = (reqObj.matchedDonors || []).map((d) => String(d._id || d));
 
-      if (changed) {
-        await Request.updateOne(
-          { _id: reqDoc._id },
-          { $set: { matchedDonors: liveDonors.map((d) => d._id) } }
-        );
+        const changed =
+          liveIds.length !== storedIds.length ||
+          liveIds.some((id, idx) => id !== storedIds[idx]);
+
+        if (changed) {
+          await Request.updateOne(
+            { _id: reqObj._id },
+            { $set: { matchedDonors: liveDonors.map((d) => d._id) } }
+          );
+        }
+        reqObj.matchedDonors = enrichAndSortDonors(reqObj, liveDonors);
+      } else {
+        reqObj.matchedDonors = enrichAndSortDonors(reqObj, reqObj.matchedDonors);
       }
-      reqDoc.matchedDonors = liveDonors;
+
+      return reqObj;
     })
   );
-
-  return requests;
 };
 
 // Create blood request
@@ -54,6 +83,9 @@ exports.createRequest = async (req, res) => {
       bloodGroupNeeded,
       hospitalName,
       location,
+      country,
+      state,
+      city,
       urgencyLevel,
       unitsRequired,
       latitude,
@@ -70,6 +102,9 @@ exports.createRequest = async (req, res) => {
       bloodGroupNeeded,
       hospitalName,
       location,
+      country: country || 'India',
+      state: state || '',
+      city: city || '',
       urgencyLevel: urgencyLevel || 'medium',
       unitsRequired,
       latitude: latitude || null,
@@ -142,23 +177,19 @@ exports.getAllRequests = async (req, res) => {
 
     const requests = await requestsQuery;
 
-    if (req.user?.role !== 'donor') {
-      await refreshPendingMatches(requests);
-    }
-
-    const sanitizedRequests =
+    const resultRequests =
       req.user?.role === 'donor'
         ? requests.map((r) => {
             const obj = r.toObject();
             obj.matchedDonors = [];
             return obj;
           })
-        : requests;
+        : await refreshPendingMatches(requests);
 
     res.status(200).json({
       success: true,
-      count: sanitizedRequests.length,
-      requests: sanitizedRequests,
+      count: resultRequests.length,
+      requests: resultRequests,
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch requests', error: error.message });
@@ -212,9 +243,9 @@ exports.getRequest = async (req, res) => {
       return res.status(200).json({ success: true, request: requestObj });
     }
 
-    await refreshPendingMatches([request]);
+    const [enrichedRequest] = await refreshPendingMatches([request]);
 
-    res.status(200).json({ success: true, request });
+    res.status(200).json({ success: true, request: enrichedRequest });
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch request', error: error.message });
   }
@@ -233,12 +264,12 @@ exports.getUserRequests = async (req, res) => {
       })
       .sort({ createdAt: -1 });
 
-    await refreshPendingMatches(requests);
+    const enrichedRequests = await refreshPendingMatches(requests);
 
     res.status(200).json({
       success: true,
-      count: requests.length,
-      requests,
+      count: enrichedRequests.length,
+      requests: enrichedRequests,
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch user requests', error: error.message });

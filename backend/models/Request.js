@@ -20,6 +20,18 @@ const requestSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Please provide location'],
     },
+    country: {
+      type: String,
+      default: 'India',
+    },
+    state: {
+      type: String,
+      default: '',
+    },
+    city: {
+      type: String,
+      default: '',
+    },
     latitude: {
       type: Number,
       default: null,

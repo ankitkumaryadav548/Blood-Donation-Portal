@@ -93,6 +93,7 @@
   flex: 1;
   padding: 18px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 10px;

@@ -4,6 +4,7 @@ import { AuthContext } from '../context/AuthContext';
 import { requestAPI } from '../utils/api';
 import Alert from '../components/Alert';
 import Loading from '../components/Loading';
+import { Country, State, City } from 'country-state-city';
 import '../styles/Dashboard.css';
 
 const RecipientDashboard = () => {
@@ -15,11 +16,38 @@ const RecipientDashboard = () => {
   const [formData, setFormData] = useState({
     bloodGroupNeeded: '',
     hospitalName: '',
+    country: 'IN',
+    state: '',
+    city: '',
     location: '',
+    latitude: null,
+    longitude: null,
     urgencyLevel: 'medium',
     unitsRequired: 1,
     description: '',
   });
+  const [countries] = useState(Country.getAllCountries());
+  const [states, setStates] = useState([]);
+  const [cities, setCities] = useState([]);
+  const [gettingGps, setGettingGps] = useState(false);
+
+  useEffect(() => {
+    if (formData.country) {
+      setStates(State.getStatesOfCountry(formData.country));
+    } else {
+      setStates([]);
+    }
+    setFormData((prev) => ({ ...prev, state: '', city: '' }));
+  }, [formData.country]);
+
+  useEffect(() => {
+    if (formData.country && formData.state) {
+      setCities(City.getCitiesOfState(formData.country, formData.state));
+    } else {
+      setCities([]);
+    }
+    setFormData((prev) => ({ ...prev, city: '' }));
+  }, [formData.country, formData.state]);
   const [fulfillmentData, setFulfillmentData] = useState({
     requestId: null,
     donorId: ''
@@ -45,16 +73,54 @@ const RecipientDashboard = () => {
     setFormData({ ...formData, [name]: value });
   };
 
+  const handleDetectLocation = () => {
+    if (!navigator.geolocation) {
+      setAlert({ message: 'Geolocation is not supported by your browser.', type: 'error' });
+      return;
+    }
+    setGettingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setFormData((prev) => ({
+          ...prev,
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+        }));
+        setGettingGps(false);
+        setAlert({ message: 'GPS coordinates attached for accurate distance matching!', type: 'success' });
+      },
+      () => {
+        setGettingGps(false);
+        setAlert({ message: 'Unable to get GPS location. City/State matching will be used.', type: 'error' });
+      }
+    );
+  };
+
   const handleCreateRequest = async (e) => {
     e.preventDefault();
     try {
-      await requestAPI.createRequest(formData);
+      const countryName = Country.getCountryByCode(formData.country)?.name || formData.country;
+      const stateName =
+        State.getStateByCodeAndCountry(formData.state, formData.country)?.name || formData.state;
+
+      const submitData = {
+        ...formData,
+        country: countryName,
+        state: stateName,
+      };
+
+      await requestAPI.createRequest(submitData);
       setAlert({ message: 'Blood request created successfully!', type: 'success' });
       setShowForm(false);
       setFormData({
         bloodGroupNeeded: '',
         hospitalName: '',
+        country: 'IN',
+        state: '',
+        city: '',
         location: '',
+        latitude: null,
+        longitude: null,
         urgencyLevel: 'medium',
         unitsRequired: 1,
         description: '',
@@ -157,15 +223,58 @@ const RecipientDashboard = () => {
             </div>
 
             <div className="form-group">
-              <label>Location</label>
+              <label>Country</label>
+              <select name="country" value={formData.country} onChange={handleFormChange} required>
+                <option value="">Select Country</option>
+                {countries.map((c) => (
+                  <option key={c.isoCode} value={c.isoCode}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>State</label>
+              <select name="state" value={formData.state} onChange={handleFormChange} required disabled={!formData.country}>
+                <option value="">Select State</option>
+                {states.map((s) => (
+                  <option key={s.isoCode} value={s.isoCode}>{s.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>City</label>
+              <select name="city" value={formData.city} onChange={handleFormChange} required disabled={!formData.state}>
+                <option value="">Select City</option>
+                {cities.map((c) => (
+                  <option key={c.name} value={c.name}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>Hospital / Area Address</label>
               <input
                 type="text"
                 name="location"
                 value={formData.location}
                 onChange={handleFormChange}
                 required
-                placeholder="Enter location"
+                placeholder="e.g., Civil Hospital, Jalandhar"
               />
+              <button
+                type="button"
+                onClick={handleDetectLocation}
+                disabled={gettingGps}
+                className="btn btn-secondary"
+                style={{ marginTop: '8px', fontSize: '0.85rem' }}
+              >
+                {gettingGps
+                  ? 'Detecting GPS...'
+                  : formData.latitude
+                  ? '📍 GPS Attached (Update)'
+                  : '📍 Attach GPS for Distance % (Optional)'}
+              </button>
             </div>
 
             <div className="form-group">
@@ -236,7 +345,13 @@ const RecipientDashboard = () => {
                 <p><strong>Location:</strong> {request.location}</p>
                 <p><strong>Units:</strong> {request.unitsRequired}</p>
                 <p><strong>Urgency:</strong> {request.urgencyLevel.toUpperCase()}</p>
-                <p><strong>Matched Donors:</strong> {request.matchedDonors?.length || 0}</p>
+                <p><strong>Matched Donors:</strong> {request.matchedDonors?.length || 0}
+                  {request.matchedDonors?.length > 0 && typeof request.matchedDonors[0]?.matchPercentage === 'number' && (
+                    <span style={{ marginLeft: '8px', color: '#15803d', fontWeight: '700' }}>
+                      (Top Match: {request.matchedDonors[0].matchPercentage}%)
+                    </span>
+                  )}
+                </p>
                 <div style={{ margin: '10px 0' }}>
                   <Link
                     to={`/requests/${request._id}`}

@@ -21,7 +21,7 @@ const Chat = () => {
   const [canSend, setCanSend] = useState(true);
   const [restrictionReason, setRestrictionReason] = useState('');
 
-  const messagesEndRef = useRef(null);
+  const messagesContainerRef = useRef(null);
   const currentUserId = user?._id || user?.id;
 
   useEffect(() => {
@@ -95,7 +95,9 @@ const Chat = () => {
   }, [socket, partnerId, currentUserId]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    container.scrollTop = container.scrollHeight;
   }, [messages]);
 
   const isSendBlocked = messages.length === 0 && !canSend;
@@ -144,7 +146,7 @@ const Chat = () => {
 
         {error && <div className="chat-error">{error}</div>}
 
-        <div className="chat-messages">
+        <div className="chat-messages" ref={messagesContainerRef}>
           {messages.length === 0 ? (
             <div className="chat-empty">
               <span>💬</span>
@@ -183,7 +185,6 @@ const Chat = () => {
               );
             })
           )}
-          <div ref={messagesEndRef} />
         </div>
 
         {isSendBlocked ? (

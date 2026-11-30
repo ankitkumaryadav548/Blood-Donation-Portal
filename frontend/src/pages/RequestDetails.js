@@ -106,19 +106,56 @@ const RequestDetails = () => {
               <h3>🤝 Matched Donors ({request.matchedDonors?.length || 0})</h3>
               <div className="matched-list">
                 {request.matchedDonors && request.matchedDonors.length > 0 ? (
-                  request.matchedDonors.map((donor, idx) => (
-                    <div key={idx} className="matched-donor-item">
+                  request.matchedDonors.map((donor, idx) => {
+                    const pct = typeof donor.matchPercentage === 'number' ? donor.matchPercentage : null;
+                    const matchColors =
+                      pct >= 90
+                        ? { bg: '#dcfce7', color: '#15803d', border: '#86efac' }
+                        : pct >= 70
+                        ? { bg: '#fef3c7', color: '#b45309', border: '#fcd34d' }
+                        : { bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' };
+                    const donorLocationText =
+                      [donor.city, donor.state].filter(Boolean).join(', ') || donor.location || 'Location N/A';
+
+                    return (
+                    <div key={donor._id || idx} className="matched-donor-item">
                       <div className="donor-mini-info" style={{ width: '100%' }}>
                         <span className="donor-icon">🩸</span>
                         <div style={{ flex: 1 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                             <strong style={{ color: 'var(--text-primary)' }}>{donor.userId?.name || 'Anonymous Donor'}</strong>
-                            <small className="donor-status" style={{ 
-                              color: donor.availability === 'available' ? 'var(--success)' : 'var(--danger)',
-                              fontWeight: '600'
-                            }}>{donor.availability.toUpperCase()}</small>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                              {pct !== null && (
+                                <span
+                                  style={{
+                                    background: matchColors.bg,
+                                    color: matchColors.color,
+                                    border: `1px solid ${matchColors.border}`,
+                                    padding: '2px 8px',
+                                    borderRadius: '999px',
+                                    fontSize: '0.78rem',
+                                    fontWeight: '700',
+                                  }}
+                                  title={donor.matchReason || 'Location match score'}
+                                >
+                                  {pct}% Match
+                                </span>
+                              )}
+                              <small className="donor-status" style={{ 
+                                color: donor.availability === 'available' ? 'var(--success)' : 'var(--danger)',
+                                fontWeight: '600'
+                              }}>{donor.availability.toUpperCase()}</small>
+                            </div>
                           </div>
-                          <p className="donor-loc" style={{ margin: '4px 0', fontSize: '0.85rem' }}>📍 {donor.location}</p>
+                          <p className="donor-loc" style={{ margin: '4px 0', fontSize: '0.85rem' }}>
+                            📍 {donorLocationText}
+                            {donor.matchReason ? ` • ${donor.matchReason}` : ''}
+                          </p>
+                          {donor.recentlyDonated && (
+                            <p style={{ margin: '2px 0', fontSize: '0.78rem', color: '#b45309', fontWeight: '600' }}>
+                              ⏳ Donated {donor.daysSinceLastDonation} days ago (&lt; 90 days cooldown)
+                            </p>
+                          )}
                           <div className="donor-contact-box" style={{ marginTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%' }}>
                             <a href={`tel:${donor.userId?.phoneNo}`} className="phone-number-link-small" style={{
                               display: 'inline-flex',
@@ -161,7 +198,8 @@ const RequestDetails = () => {
                         </div>
                       </div>
                     </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <p className="no-matches">Searching for nearby donors...</p>
                 )}
